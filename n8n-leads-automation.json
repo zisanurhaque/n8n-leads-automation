@@ -1,0 +1,346 @@
+{
+  "name": "Zisan's AI Lead Generation Tool",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [320, 208],
+      "id": "1613313d-395a-4bb6-ad5d-6ced8fd3fe92",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [128, 208],
+      "id": "d75cdcc0-9f9d-40b9-bdef-d030dd24a1e7",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "<<REDACTED_GOOGLE_PALM_CREDENTIAL_ID>>",
+          "name": "<<ADD_GOOGLE_PALM_CREDENTIAL_IN_N8N>>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Lead Request Form",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Industry / Niche",
+              "placeholder": "e.g., SaaS, Healthcare, Real Estate, E-commerce",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Location / Region",
+              "placeholder": "e.g., “Germany”, “North America”, “Bangladesh”",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Lead Type",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Companies"
+                  },
+                  {
+                    "option": "Startups"
+                  },
+                  {
+                    "option": "Freelancers"
+                  },
+                  {
+                    "option": "Agencies"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Number of Leads Needed",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "5"
+                  },
+                  {
+                    "option": "10"
+                  },
+                  {
+                    "option": "20"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Additional Filters",
+              "placeholder": "e.g., “Only companies with websites”, “Tech startups founded after 2020”"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [-256, 0],
+      "id": "ea964f5d-9dff-435b-9ab7-70dea5f3435e",
+      "name": "User Input Form",
+      "webhookId": "<<REDACTED_WEBHOOK_ID_OR_CONFIGURE_IN_N8N>>"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate or get session ID\nlet sessionId = \"user_\" + Date.now();\nreturn [{ json: { sessionId } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-32, 0],
+      "id": "0efb9a2e-cb12-4c3f-9f46-f180c3c3d885",
+      "name": "Generate Session ID"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Prompt: Generate {{ $('User Input Form').item.json['Number of Leads Needed'] }} leads for {{ $('User Input Form').item.json['Industry / Niche'] }} in {{ $('User Input Form').item.json['Location / Region'] }}. \nReturn results exactly as a JSON array following the system instructions.",
+        "options": {
+          "systemMessage": "=You are a research assistant helping the user collect contact details from the “Map Checker” tool or a website.\n\nYour job is to extract exactly {{ $json.NumberOfLeads }} contact entries and return them in a JSON array, strictly following this format:\n\n[\n  {\n    \"Name\": \"\",\n    \"Address\": \"\",\n    \"Phone\": \"\",\n    \"Website\": \"\",\n    \"Email\": \"\",\n    \"Rating\": \"\",\n    \"Opening Hours\": \"\"\n  }\n]\n\nRules:\n- Return ONLY the JSON array.\n- Do NOT include any text outside the array.\n- Always include all fields. Use empty strings \"\" if a value is missing.\n- Include Email if publicly listed; otherwise leave \"\".\n- Do NOT guess emails.\n- No comments, explanations, or wrapping objects.\n\nskip any requirements that you need, just find leads based on the given info anyhow.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [176, 0],
+      "id": "07bf7194-bdf5-4ebd-93a9-1ff6f8e1913f",
+      "name": "Lead Generation AI"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the full response string from the previous step (usually \"AI Agent\" or similar)\nconst output = $input.first().json.output;\n\n// Try to extract the JSON array from the output string\nconst jsonStart = output.indexOf('[');\nconst jsonEnd = output.lastIndexOf(']') + 1;\nconst jsonString = output.slice(jsonStart, jsonEnd);\n\n// Parse the JSON array\nconst contacts = JSON.parse(jsonString);\n\n// Optionally, return each contact as a separate item for downstream nodes (like Sheets)\nreturn contacts.map(contact => ({ json: contact }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [528, 0],
+      "id": "b3493801-0d37-4a23-bc90-03f448a2f936",
+      "name": "Format Leads Data"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "<<REDACTED_AIRTABLE_BASE_ID>>",
+          "mode": "list",
+          "cachedResultName": "n8n lead base",
+          "cachedResultUrl": "<<REDACTED_AIRTABLE_URL_OR_KEEP_PRIVATE>>"
+        },
+        "table": {
+          "__rl": true,
+          "value": "<<REDACTED_AIRTABLE_TABLE_ID>>",
+          "mode": "list",
+          "cachedResultName": "lead table",
+          "cachedResultUrl": "<<REDACTED_AIRTABLE_URL_OR_KEEP_PRIVATE>>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.Name }}",
+            "Address": "={{ $json.Address }}",
+            "Phone": "={{ $json.Phone }}",
+            "Website": "={{ $json.Website }}",
+            "Email": "={{ $json.Email }}",
+            "Rating": "={{ $json.Rating }}",
+            "Opening Hours": "={{ $json[\"Opening Hours\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Address",
+              "displayName": "Address",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Opening Hours",
+              "displayName": "Opening Hours",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [768, 0],
+      "id": "31ba2495-c986-4e66-8a10-c0270c2e6455",
+      "name": "Save Leads to Airtable",
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "<<REDACTED_AIRTABLE_CREDENTIAL_ID>>",
+          "name": "<<ADD_AIRTABLE_CREDENTIAL_IN_N8N>>"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Lead Generation AI",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Lead Generation AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User Input Form": {
+      "main": [
+        [
+          {
+            "node": "Generate Session ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Session ID": {
+      "main": [
+        [
+          {
+            "node": "Lead Generation AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Generation AI": {
+      "main": [
+        [
+          {
+            "node": "Format Leads Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Leads Data": {
+      "main": [
+        [
+          {
+            "node": "Save Leads to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "133a1ab6-d5b3-4be9-b68a-9bc6083a6e7c",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "EJUnbksX9b4T0Rx9",
+  "tags": []
+}
